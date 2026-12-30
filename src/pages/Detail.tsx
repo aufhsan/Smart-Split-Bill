@@ -1,9 +1,9 @@
 import {useCallback,useEffect,useMemo,useState} from 'react'
 import {Link,useNavigate,useParams} from 'react-router-dom'
 import {supabase} from '../lib/supabase'
-import {compute,payStatus} from '../lib/calc'
-type Computed = ReturnType<typeof compute>
-type PersonRow = Computed['persons'][number] & ReturnType<typeof payStatus> & {paid:number}
+import {settleTx} from '../lib/calc'
+type Computed = ReturnType<typeof settleTx>
+type PersonRow = Computed['rows'][number]
 import {rp,wib,txDate} from '../lib/format'
 import {confirmDelete,deleteTransaction} from '../lib/tx'
 const inp = 'min-h-11 w-full min-w-0 rounded-lg px-3 py-2 text-base border border-white/80 bg-white/70 ring-1 ring-slate-300/50 backdrop-blur-md focus:bg-white/95'   // text-base (16px) mencegah auto-zoom di HP
@@ -27,16 +27,12 @@ export default function Detail() {
   const [img,setImg] = useState('')
   useEffect(() => { supabase.from('receipts').select('storage_path').eq('transaction_id',id!).limit(1).then(async ({data}) => {
     const p = data?.[0]?.storage_path; if (p) { const s = await supabase.storage.from('receipts').createSignedUrl(p,3600); setImg(s.data?.signedUrl ?? '') } }) }, [id])
-  const res = useMemo<Computed|null>(() => d ? compute(d.pa.map((p:any)=>p.id),
-    d.it.map((i:any)=>({id:i.id,name:i.name,total:Number(i.total_price)})),
-    d.as.map((a:any)=>({itemId:a.item_id,pid:a.participant_id,qty:a.qty})),
-    d.co.map((c:any)=>({id:c.id,kind:c.kind,name:c.name,percent:c.percent==null?null:Number(c.percent),amount:c.printed_amount==null?null:Number(c.printed_amount),method:c.method})),
-    d.tx.receipt_total==null ? null : Number(d.tx.receipt_total)) : null, [d])
+  const res = useMemo<Computed|null>(() => d ? settleTx(
+    {participants:d.pa, items:d.it, assignments:d.as, costs:d.co, payments:d.py}, d.tx.receipt_total) : null, [d])
   if (gone) return <p className="p-4 sm:p-6 lg:p-8" role="alert">Transaksi tidak ditemukan. <Link className="underline" to="/">Kembali</Link></p>
   if (!d || !res) return <p className="p-4 sm:p-6 lg:p-8">Memuat…</p>
   const name = (x:string) => d.pa.find((p:any)=>p.id===x)?.name ?? ''
-  const paidOf = (x:string) => d.py.filter((p:any)=>p.participant_id===x).reduce((s:number,p:any)=>s+Number(p.amount),0)
-  const rows:PersonRow[] = res.persons.map(p => ({...p, paid:paidOf(p.pid), ...payStatus(p.total, paidOf(p.pid))}))
+  const rows:PersonRow[] = res.rows
   async function addPay() {
     const amount = Math.round(Number(amt)||0)
     if (!pid || amount<=0) return setErr('Pilih peserta dan isi nominal lebih dari 0.')
@@ -59,7 +55,7 @@ export default function Detail() {
       <header className="min-w-0"><h1 className="break-words text-2xl font-extrabold tracking-tight">{d.tx.merchant || 'Tanpa nama tempat'}</h1>
         <p className="text-sm text-slate-500">{txDate(d.tx.transacted_at, d.tx.time_known !== false)}{d.tx.time_known === false && ' · waktu tidak tercantum di struk'}</p></header></div>
     <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      {[['Total tagihan',res.grand],['Sudah dibayar',rows.reduce((s,r)=>s+r.paid,0)],['Sisa',rows.reduce((s,r)=>s+r.sisa,0)],['Kelebihan bayar',rows.reduce((s,r)=>s+r.lebih,0)]]
+      {[['Total tagihan',res.grand],['Sudah dibayar',rows.reduce((s,r)=>s+r.paid,0)],['Sisa',res.remaining],['Kelebihan bayar',rows.reduce((s,r)=>s+r.lebih,0)]]
         .map(([l,v]) => <div key={l as string} className="min-w-0 rounded-xl p-3 border border-white/70 bg-white/65 shadow-[0_8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl"><p className="truncate text-xs text-slate-500">{l}</p><p className="break-words font-extrabold tabular-nums">{rp(v as number)}</p></div>)}</section>
     {res.reconDiff!==null && res.reconDiff!==0 && <p className="text-sm text-red-700" role="status">Selisih dengan total struk: {rp(res.reconDiff)}.</p>}
 

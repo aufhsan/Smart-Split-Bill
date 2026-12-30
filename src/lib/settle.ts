@@ -1,11 +1,11 @@
 import {supabase} from './supabase'
-import {compute,payStatus} from './calc'
+import {settleTx} from './calc'
 import type {Kind} from './calc'
 
 export type Tx = {id:string; merchant:string|null; transacted_at:string; created_at:string; total:number; time_known:boolean}
 export type Settle = {remaining:number; lunas:boolean}            // status pembayaran per transaksi (dihitung seperti halaman Detail)
 type WithTx = {transaction_id:string}
-type PartRow = WithTx & {id:string}
+type PartRow = WithTx & {id:string; position:number|null}
 type ItemRow = WithTx & {id:string; name:string; total_price:number|string}
 type AsgRow = WithTx & {item_id:string; participant_id:string; qty:number}
 type CostRow = WithTx & {id:string; kind:Kind; name:string; percent:number|string|null; printed_amount:number|string|null; method:string}
@@ -30,20 +30,16 @@ function groupBy<T extends WithTx>(list:T[]) {
   return m
 }
 export async function loadSettlements(txs:Tx[]): Promise<Map<string,Settle>> {
-  const [pa,it,as,co,py] = await Promise.all([fetchAll<PartRow>('participants','id,transaction_id'), fetchAll<ItemRow>('items','id,transaction_id,name,total_price'),
+  const [pa,it,as,co,py] = await Promise.all([fetchAll<PartRow>('participants','id,transaction_id,position'), fetchAll<ItemRow>('items','id,transaction_id,name,total_price'),
     fetchAll<AsgRow>('item_assignments','id,transaction_id,item_id,participant_id,qty'), fetchAll<CostRow>('additional_costs','id,transaction_id,kind,name,percent,printed_amount,method'),
     fetchAll<PayRow>('payments','id,transaction_id,participant_id,amount')])
   const gPa = groupBy(pa), gIt = groupBy(it), gAs = groupBy(as), gCo = groupBy(co), gPy = groupBy(py)
   const out = new Map<string,Settle>()
   for (const t of txs) {
-    const parts = gPa.get(t.id) ?? [], pays = gPy.get(t.id) ?? []
-    const res = compute(parts.map(p => p.id),
-      (gIt.get(t.id) ?? []).map(i => ({id:i.id, name:i.name, total:Number(i.total_price)})),
-      (gAs.get(t.id) ?? []).map(a => ({itemId:a.item_id, pid:a.participant_id, qty:a.qty})),
-      (gCo.get(t.id) ?? []).map(c => ({id:c.id, kind:c.kind, name:c.name, percent:c.percent == null ? null : Number(c.percent),
-        amount:c.printed_amount == null ? null : Number(c.printed_amount), method:c.method === 'equal' ? 'equal' : 'proportional'})), null)
-    const remaining = parts.length === 0 ? Number(t.total)                              // belum ada peserta = belum ada yang membayar
-      : res.persons.reduce((s,p) => s + payStatus(p.total, pays.filter(y => y.participant_id === p.pid).reduce((a,y) => a + Number(y.amount), 0)).sisa, 0)
+    const parts = gPa.get(t.id) ?? []
+    const res = settleTx({participants:parts, items:gIt.get(t.id) ?? [], assignments:gAs.get(t.id) ?? [],
+      costs:gCo.get(t.id) ?? [], payments:gPy.get(t.id) ?? []})
+    const remaining = parts.length === 0 ? Math.round(Number(t.total)) : res.remaining   // belum ada peserta = belum ada yang membayar
     out.set(t.id, {remaining, lunas: remaining <= 0})
   }
   return out

@@ -47,3 +47,31 @@ export function payStatus(total:number, paid:number) {
   const status = paid<=0 ? 'Belum Bayar' : paid<total ? 'Dibayar Sebagian' : 'Lunas'
   return {status, sisa:Math.max(0,total-paid), lebih:Math.max(0,paid-total)}
 }
+
+export type Rows = {
+  participants:{id:string; position?:number|null}[]
+  items:{id:string; name:string; total_price:number|string}[]
+  assignments:{item_id:string; participant_id:string; qty:number|string}[]
+  costs:{id:string; kind:Kind; name:string; percent:number|string|null; printed_amount:number|string|null; method:string}[]
+  payments:{participant_id:string; amount:number|string}[]
+}
+const int = (v:number|string) => Math.round(Number(v))
+
+/** Satu-satunya jalur dari baris database ke tagihan & sisa; dipakai Detail dan Dashboard. */
+export function settleTx(r:Rows, receiptTotal?:number|string|null) {
+  // Urutan peserta menentukan siapa yang mendapat sisa pembulatan, jadi ditetapkan di sini.
+  const pids = [...r.participants]
+    .sort((a,b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.id.localeCompare(b.id))
+    .map(p => p.id)
+  const res = compute(pids,
+    r.items.map(i => ({id:i.id, name:i.name, total:int(i.total_price)})),
+    r.assignments.map(a => ({itemId:a.item_id, pid:a.participant_id, qty:Number(a.qty)})),
+    r.costs.map(c => ({id:c.id, kind:c.kind, name:c.name, percent:c.percent == null ? null : Number(c.percent),
+      amount:c.printed_amount == null ? null : int(c.printed_amount), method:c.method === 'equal' ? 'equal' : 'proportional'})),
+    receiptTotal == null ? null : int(receiptTotal))
+  const rows = res.persons.map(p => {
+    const paid = r.payments.filter(y => y.participant_id === p.pid).reduce((s,y) => s + int(y.amount), 0)
+    return {...p, paid, ...payStatus(p.total, paid)}
+  })
+  return {...res, rows, remaining:rows.reduce((s,p) => s + p.sisa, 0)}
+}
