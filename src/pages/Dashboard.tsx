@@ -8,6 +8,7 @@ import type {Settle,Tx} from '../lib/settle'
 import TxLink from '../components/TxLink'
 
 const RECENT = 5
+const RECENT_TX = 3
 type Debt = {debtor:string; creditor:string; amount:number; item:string; created_at:string}
 type Pair = {key:string; label:string; total:number; item:string; date:string}
 const glass = 'min-w-0 rounded-xl border border-white/70 bg-white/65 p-4 shadow-[0_8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl'
@@ -86,7 +87,7 @@ export default function Dashboard() {
         {loading ? <p className="text-sm text-slate-600">Memuat…</p> : rows.length === 0
           ? <p className="text-sm text-slate-600">{err ? 'Transaksi gagal dimuat.' : 'Belum ada transaksi. Buat yang pertama dan masukkan menu dari struk.'}</p>
           : <ul className="space-y-2">
-            {rows.slice(0, RECENT).map(t => <li key={t.id} className="flex overflow-hidden rounded-xl border border-white/60 bg-white/50 hover:bg-white/80"><TxLink t={t} s={settle?.get(t.id)}/></li>)}</ul>}
+            {rows.slice(0, RECENT_TX).map(t => <li key={t.id} className="flex overflow-hidden rounded-xl border border-white/60 bg-white/50 hover:bg-white/80"><TxLink t={t} s={settle?.get(t.id)}/></li>)}</ul>}
       </section>
 
       <section className={glass + ' flex flex-col gap-3'}>
@@ -100,8 +101,9 @@ export default function Dashboard() {
               <Link to="/utang" className="flex items-center justify-between gap-3 rounded-xl border border-white/60 bg-white/50 p-4 hover:bg-white/80">
                 <div className="min-w-0"><p className="truncate font-semibold">{p.label}</p>
                   <p className="truncate text-sm text-slate-500">{p.item || 'Tanpa keterangan'} · {txDate(p.date, false)}</p></div>
-                <p className="flex shrink-0 items-center gap-2 whitespace-nowrap font-bold tabular-nums">{rp(p.total)}<span aria-hidden="true" className="text-slate-400">&gt;</span></p></Link></li>)}</ul>}
-        <Link to="/utang/baru" className="mt-auto flex min-h-11 items-center justify-center rounded-xl border border-dashed border-brand/60 text-sm font-bold text-brand hover:bg-brand/5">+ Tambah Catatan Utang</Link>
+                <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+                  <p className="text-right font-bold tabular-nums"><span className="block text-xs font-semibold text-slate-500">Total</span>{rp(p.total)}</p>
+                  <span aria-hidden="true" className="font-bold text-slate-400">&gt;</span></div></Link></li>)}</ul>}
       </section>
     </div>
   </main>
