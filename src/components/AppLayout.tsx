@@ -1,3 +1,4 @@
+import {useEffect,useState} from 'react'
 import type {ReactNode} from 'react'
 import {Link,Outlet,useLocation} from 'react-router-dom'
 import {clearAll} from '../lib/draft'
@@ -12,8 +13,6 @@ const svg = (children: ReactNode) => ({className}: IconProps) => (
 )
 const IconHome = svg(<path d="M3 11l9-8 9 8M5 10v10h14V10"/>)
 const IconList = svg(<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>)
-const IconScan = svg(<path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/>)
-const IconEdit = svg(<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>)
 const IconUser = svg(<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z"/>)
 const IconDebt = svg(<path d="M12 2a3 3 0 00-3 3v6a3 3 0 006 0V5a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v4"/>)
 const IconOut = svg(<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>)
@@ -29,11 +28,24 @@ const NAV: Item[] = [
 const on = 'bg-brand/10 text-brand'
 const off = 'text-slate-600 hover:bg-white/60'
 
+const ACTIONS = [
+  {to: '/scan', label: 'Scan Struk', emoji: '📸', reset: true},
+  {to: '/baru', label: 'Isi Manual', emoji: '✏️', reset: true},
+  {to: '/utang/baru', label: 'Hutang Baru', emoji: '🎙️', reset: false},
+]
+
 export default function AppLayout({onSignOut}: Props) {
   const {pathname} = useLocation()
   // Editor punya bar "Simpan" fixed di bawah sendiri; bottom nav disembunyikan agar tidak bertumpuk.
   const hideBottomNav = pathname === '/baru'
-  const scanActive = pathname === '/scan' || pathname === '/verifikasi'
+  const [menu,setMenu] = useState(false)
+  useEffect(() => { setMenu(false) }, [pathname])
+  useEffect(() => {
+    if (!menu) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false) }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [menu])
 
   return <div className="relative isolate min-h-screen w-full overflow-x-clip bg-slate-50/90">
     <AmbientBackground/>
@@ -78,29 +90,36 @@ export default function AppLayout({onSignOut}: Props) {
         <IconOut className="h-5 w-5 shrink-0"/><span className="min-w-0 truncate">Keluar</span></button>
     </aside>
 
-    {/* Konten: pb-24 di mobile agar tidak tertutup bottom nav */}
-    <div className="min-w-0 pb-24 md:pb-0 md:pt-14 lg:pl-64">
+    {/* Konten: pb-24 di bawah lg agar tidak tertutup bottom nav */}
+    <div className="min-w-0 pb-24 md:pt-14 lg:pb-0 lg:pl-64">
       <div className="mx-auto w-full min-w-0 max-w-7xl"><Outlet/></div>
     </div>
 
-    {/* Mobile (< md): bottom navigation, tombol utama Scan Struk di tengah; Keluar ada di halaman Profil */}
-    {!hideBottomNav && <nav aria-label="Menu utama" className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/70 bg-white/65 shadow-[0_-8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
-      <div className="grid h-16 grid-cols-6 items-center">
-        <MobileLink to="/" label="Dashboard" active={pathname === '/'}><IconHome className="h-6 w-6"/></MobileLink>
-        <MobileLink to="/riwayat" label="Riwayat" active={NAV[1].active(pathname)}><IconList className="h-6 w-6"/></MobileLink>
-        <Link to="/scan" onClick={clearAll} aria-label="Scan Struk" aria-current={scanActive ? 'page' : undefined}
-          className="mx-auto -mt-6 flex h-14 w-14 flex-col items-center justify-center rounded-full bg-brand/90 backdrop-blur-md text-white shadow-lg ring-4 ring-white hover:bg-brand-dark">
-          <IconScan className="h-6 w-6"/></Link>
-        <MobileLink to="/baru" label="Manual" active={pathname === '/baru'} onClick={clearAll}><IconEdit className="h-6 w-6"/></MobileLink>
-        <MobileLink to="/utang" label="Utang" active={NAV[3].active(pathname)}><IconDebt className="h-6 w-6"/></MobileLink>
-        <MobileLink to="/profil" label="Profil" active={NAV[2].active(pathname)}><IconUser className="h-6 w-6"/></MobileLink>
+    {/* Di bawah lg: bottom navigation 5 kolom; tombol "+" di tengah membuka menu aksi cepat */}
+    {!hideBottomNav && <div className="lg:hidden">
+      {menu && <div aria-hidden="true" onClick={() => setMenu(false)} className="fixed inset-0 z-[35] bg-slate-900/20"/>}
+      <div id="menu-aksi" className={`fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-52 origin-bottom -translate-x-1/2 rounded-2xl border border-white/60 bg-white/90 p-2 shadow-xl backdrop-blur-md transition-all duration-150 motion-reduce:transition-none ${menu ? 'visible scale-100 opacity-100' : 'invisible scale-95 opacity-0'}`}>
+        {ACTIONS.map(a => <Link key={a.to} to={a.to} onClick={() => { if (a.reset) clearAll(); setMenu(false) }}
+          className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-brand/10">
+          <span aria-hidden="true">{a.emoji}</span>{a.label}</Link>)}
       </div>
-    </nav>}
+      <nav aria-label="Menu utama" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/40 bg-white/80 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur-md">
+        <div className="grid h-16 grid-cols-5 items-center">
+          <MobileLink to="/" label="Dashboard" active={pathname === '/'}><IconHome className="h-6 w-6"/></MobileLink>
+          <MobileLink to="/riwayat" label="Riwayat" active={NAV[1].active(pathname)}><IconList className="h-6 w-6"/></MobileLink>
+          <button type="button" onClick={() => setMenu(!menu)} aria-label="Aksi cepat" aria-expanded={menu} aria-controls="menu-aksi"
+            className="mx-auto flex h-14 w-14 -translate-y-3 items-center justify-center rounded-full bg-brand text-white shadow-lg ring-4 ring-white/80 hover:bg-brand-dark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden="true" className={`h-7 w-7 transition-transform motion-reduce:transition-none ${menu ? 'rotate-45' : ''}`}><path d="M12 5v14M5 12h14"/></svg></button>
+          <MobileLink to="/utang" label="Utang" active={NAV[3].active(pathname)}><IconDebt className="h-6 w-6"/></MobileLink>
+          <MobileLink to="/profil" label="Profil" active={NAV[2].active(pathname)}><IconUser className="h-6 w-6"/></MobileLink>
+        </div>
+      </nav>
+    </div>}
   </div>
 }
 
-function MobileLink({to,label,active,children,onClick}: {to: string; label: string; active: boolean; children: ReactNode; onClick?: () => void}) {
-  return <Link to={to} onClick={onClick} aria-current={active ? 'page' : undefined}
-    className={`flex min-w-0 flex-col items-center gap-0.5 px-1 ${active ? 'text-brand' : 'text-slate-600'}`}>
-    {children}<span className="max-w-full min-w-0 truncate text-[11px] font-semibold">{label}</span></Link>
+function MobileLink({to,label,active,children}: {to: string; label: string; active: boolean; children: ReactNode}) {
+  return <Link to={to} aria-current={active ? 'page' : undefined}
+    className={`flex min-w-0 flex-col items-center gap-0.5 px-1 ${active ? 'text-brand' : 'text-slate-500'}`}>
+    {children}<span className="max-w-full min-w-0 truncate text-[10px] font-semibold">{label}</span></Link>
 }

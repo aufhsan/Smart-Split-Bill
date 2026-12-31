@@ -111,8 +111,8 @@ export default function Verify() {
       </aside>
     </div>
 
-    {/* Mobile: bar di atas bottom nav (h-16 + safe area). Tablet: menempel di dasar layar. Desktop: tombol ada di kolom kanan. */}
-    <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-white/70 bg-white/65 shadow-[0_-8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl p-4 md:bottom-0 md:pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"><div className="mx-auto max-w-3xl space-y-1">
+    {/* Mobile: bar di atas bottom nav (h-16 + safe area). Desktop: tombol ada di kolom kanan. */}
+    <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-white/70 bg-white/65 shadow-[0_-8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl p-4 lg:hidden"><div className="mx-auto max-w-3xl space-y-1">
       {flagMsg}
       <button disabled={flags>0||rows.length===0} onClick={next} className={nextBtn}>Lanjut ke pembagian</button></div></div>
   </main>
