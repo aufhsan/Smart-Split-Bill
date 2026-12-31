@@ -68,8 +68,10 @@ export default function Utang() {
   const shown = (debts ?? []).filter(d => filter === 'semua' || d.is_settled === (filter === 'lunas'))
 
   return <main className="mx-auto w-full min-w-0 max-w-3xl space-y-5 p-4 sm:p-6 lg:p-8">
-    <header><h1 className="text-2xl font-extrabold tracking-tight">Utang</h1>
-      <p className="text-sm text-slate-600">Total belum lunas per pasangan.</p></header>
+    <header className="flex items-center justify-between gap-4">
+      <div className="min-w-0"><h1 className="text-2xl font-extrabold tracking-tight">Utang</h1>
+        <p className="text-sm text-slate-600">Total belum lunas per pasangan.</p></div>
+      <Link to="/utang/baru" className={primary + ' inline-flex shrink-0 items-center whitespace-nowrap text-sm'}>+ Hutang Baru</Link></header>
     {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
 
     <section aria-label="Daftar pasangan" className="space-y-2">
@@ -84,8 +86,6 @@ export default function Utang() {
           <ul className="space-y-2">{g.items.map(row)}</ul></>}
       </div>)}
     </section>
-
-    <Link to="/utang/baru" className={primary + ' flex w-full items-center justify-center'}>+ Hutang Baru</Link>
 
     <section className="space-y-3">
       <button type="button" className="flex min-h-11 w-full items-center justify-between text-lg font-extrabold" aria-expanded={history} onClick={() => setHistory(!history)}>
