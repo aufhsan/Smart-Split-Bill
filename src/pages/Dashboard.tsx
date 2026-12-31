@@ -83,7 +83,7 @@ export default function Dashboard() {
 
     {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
 
-    <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5">
       <section className={panel + ' space-y-2 sm:space-y-3'}>
         <div className="flex items-center justify-between gap-3"><h2 className={title}>Transaksi Terbaru</h2>
           <Link to="/riwayat" className={more}>Lihat semua →</Link></div>
