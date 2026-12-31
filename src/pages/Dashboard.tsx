@@ -8,6 +8,7 @@ import type {Settle,Tx} from '../lib/settle'
 import TxLink from '../components/TxLink'
 
 const RECENT = 5
+type DebtPair = {debtor:string; creditor:string}
 const monthKey = (ms:number) => new Date(ms + 7*3600e3).toISOString().slice(0,7)      // bulan menurut WIB (UTC+7, tanpa DST)
 
 function greeting() {                                                                // sapaan menurut jam WIB
@@ -24,6 +25,11 @@ function SummaryCard({label,value,hint,tone}:{label:string; value:ReactNode; hin
 export default function Dashboard() {
   const [rows,setRows] = useState<Tx[]|null>(null), [err,setErr] = useState('')
   const [settle,setSettle] = useState<Map<string,Settle>|null>(null), [settleErr,setSettleErr] = useState(false)
+  const [debts,setDebts] = useState<DebtPair[]|null>(null), [debtErr,setDebtErr] = useState(false)
+  useEffect(() => { supabase.from('debts').select('debtor,creditor').eq('is_settled',false).order('created_at',{ascending:false})
+    .then(({data,error}) => { if (error) setDebtErr(true); else setDebts(data as DebtPair[]) }) }, [])
+  const pairs = useMemo(() => [...new Map((debts ?? []).map(d =>
+    [JSON.stringify([d.debtor.trim().toLowerCase(), d.creditor.trim().toLowerCase()]), `${d.debtor} → ${d.creditor}`])).entries()].slice(0, RECENT), [debts])
   useEffect(() => { supabase.from('transactions').select(TX_COLS)
     .order('transacted_at',{ascending:false}).order('created_at',{ascending:false})       // terbaru dulu, lalu created_at terbaru
     .then(({data,error}) => {
@@ -55,6 +61,13 @@ export default function Dashboard() {
         value={loading ? '…' : settleVal(rp(stats.owed))} hint={loading ? ' ' : settleErr ? 'Status pembayaran gagal dimuat' : settle ? `${stats.open} transaksi belum lunas` : 'Menghitung…'}/>
       <SummaryCard label="Total Transaksi" value={loading ? '…' : stats.count}
         hint={loading ? ' ' : settleErr ? ' ' : settle ? `${stats.count - stats.open} lunas` : 'Menghitung…'}/></section>
+
+    <Link to="/utang" className="block min-w-0 rounded-xl border border-white/70 bg-white/65 p-4 shadow-[0_8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl hover:bg-white/80">
+      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-extrabold">Recent Hutang</h2><span className="text-sm font-semibold text-brand">Buka →</span></div>
+      {pairs.length > 0
+        ? <ul className="mt-2 space-y-1">{pairs.map(([k,label]) => <li key={k} className="truncate font-semibold">{label}</li>)}</ul>
+        : <p className="mt-2 text-sm text-slate-600">{debtErr ? 'Data utang gagal dimuat.' : debts ? 'Tidak ada utang yang belum lunas.' : 'Memuat…'}</p>}
+    </Link>
 
     {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
     {loading ? <p>Memuat…</p> : rows.length===0
