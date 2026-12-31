@@ -78,12 +78,13 @@ export default function Utang() {
       {!debts && !err && <p className="text-sm text-slate-600">Memuat…</p>}
       {debts && pairs.length === 0 && <p className="text-sm text-slate-600">Tidak ada utang yang belum lunas.</p>}
       {pairs.map(g => <div key={g.key} className={card + ' space-y-3'}>
-        <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 text-left font-bold"
+        <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 text-left font-bold"
           aria-expanded={openPair === g.key} onClick={() => setOpenPair(openPair === g.key ? '' : g.key)}>
-          <span className="min-w-0 break-words">{g.label}</span><span aria-hidden="true">{openPair === g.key ? '▲' : '▼'}</span></button>
-        {openPair === g.key && <>
-          <p className="font-extrabold tabular-nums">TOTAL = {rp(g.total)}</p>
-          <ul className="space-y-2">{g.items.map(row)}</ul></>}
+          <span className="min-w-0 break-words">{g.label}</span>
+          <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+            <span className="text-sm font-extrabold tabular-nums sm:text-base">Total = {rp(g.total)}</span>
+            <span aria-hidden="true">{openPair === g.key ? '▲' : '▼'}</span></span></button>
+        {openPair === g.key && <ul className="space-y-2">{g.items.map(row)}</ul>}
       </div>)}
     </section>
 
