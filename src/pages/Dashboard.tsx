@@ -2,15 +2,15 @@ import {useEffect,useMemo,useState} from 'react'
 import type {ReactNode} from 'react'
 import {Link} from 'react-router-dom'
 import {supabase} from '../lib/supabase'
-import {rp,txDate} from '../lib/format'
+import {rp} from '../lib/format'
 import {TX_COLS,loadSettlements} from '../lib/settle'
 import type {Settle,Tx} from '../lib/settle'
 import TxLink from '../components/TxLink'
 
 const RECENT = 5
 const RECENT_TX = 3
-type Debt = {debtor:string; creditor:string; amount:number; item:string; created_at:string}
-type Pair = {key:string; label:string; total:number; item:string; date:string}
+type Debt = {debtor:string; creditor:string; amount:number}
+type Pair = {key:string; label:string; total:number}
 const glass = 'min-w-0 rounded-xl border border-white/70 bg-white/65 shadow-[0_8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl'
 const stat = glass + ' p-3.5 sm:p-5 lg:p-4'
 const panel = glass + ' p-4 sm:p-6 lg:p-4'
@@ -34,15 +34,15 @@ export default function Dashboard() {
   const [rows,setRows] = useState<Tx[]|null>(null), [err,setErr] = useState('')
   const [settle,setSettle] = useState<Map<string,Settle>|null>(null), [settleErr,setSettleErr] = useState(false)
   const [debts,setDebts] = useState<Debt[]|null>(null), [debtErr,setDebtErr] = useState(false)
-  useEffect(() => { supabase.from('debts').select('debtor,creditor,amount,item,created_at').eq('is_settled',false).order('created_at',{ascending:false})
+  useEffect(() => { supabase.from('debts').select('debtor,creditor,amount').eq('is_settled',false).order('created_at',{ascending:false})
     .then(({data,error}) => { if (error) setDebtErr(true); else setDebts(data as Debt[]) }) }, [])
-  // Data sudah terurut terbaru dulu, jadi item & tanggal pertama tiap pasangan adalah yang terbaru.
+  // Data sudah terurut terbaru dulu, jadi urutan pasangan mengikuti utang terbaru.
   const debt = useMemo(() => {
     const m = new Map<string,Pair>()
     let total = 0
     for (const d of debts ?? []) {
       const key = JSON.stringify([d.debtor.trim().toLowerCase(), d.creditor.trim().toLowerCase()])
-      const p = m.get(key) ?? {key, label:`${d.debtor} → ${d.creditor}`, total:0, item:d.item, date:d.created_at}
+      const p = m.get(key) ?? {key, label:`${d.debtor} → ${d.creditor}`, total:0}
       p.total += Number(d.amount); total += Number(d.amount); m.set(key, p)
     }
     return {total, pairs:[...m.values()]}
@@ -102,8 +102,7 @@ export default function Dashboard() {
           : <ul className="space-y-2">
             {debt.pairs.slice(0, RECENT).map(p => <li key={p.key}>
               <Link to="/utang" className="flex items-center justify-between gap-3 rounded-xl border border-white/60 bg-white/50 p-3 hover:bg-white/80 sm:p-4">
-                <div className="min-w-0"><p className="truncate font-semibold">{p.label}</p>
-                  <p className="truncate text-sm text-slate-500">{p.item || 'Tanpa keterangan'} · {txDate(p.date, false)}</p></div>
+                <p className="min-w-0 truncate font-semibold">{p.label}</p>
                 <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
                   <p className="text-right font-bold tabular-nums"><span className="block text-xs font-semibold text-slate-500">Total</span>{rp(p.total)}</p>
                   <span aria-hidden="true" className="font-bold text-slate-400">&gt;</span></div></Link></li>)}</ul>}
