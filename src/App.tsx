@@ -10,6 +10,7 @@ import Editor from './pages/Editor'
 import Detail from './pages/Detail'
 import Scan from './pages/Scan'
 import Verify from './pages/Verify'
+import Utang from './pages/Utang'
 import AppLayout from './components/AppLayout'
 export default function App() {
   const [session,setSession] = useState<Session|null|undefined>(undefined)
@@ -25,6 +26,7 @@ export default function App() {
     <Route element={session ? <AppLayout onSignOut={signOut}/> : <Navigate to="/masuk" replace/>}>
       <Route path="/" element={<Dashboard/>}/>
       <Route path="/riwayat" element={<Riwayat/>}/>
+      <Route path="/utang" element={<Utang/>}/>
       <Route path="/profil" element={<Profile onSignOut={signOut}/>}/>
       <Route path="/baru" element={<Editor/>}/>
       <Route path="/transaksi/:id" element={<Detail/>}/>

@@ -15,6 +15,7 @@ const IconList = svg(<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"
 const IconScan = svg(<path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/>)
 const IconEdit = svg(<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>)
 const IconUser = svg(<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z"/>)
+const IconDebt = svg(<path d="M12 2a3 3 0 00-3 3v6a3 3 0 006 0V5a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v4"/>)
 const IconOut = svg(<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>)
 
 // Riwayat = halaman /riwayat (aktif juga di detail transaksi).
@@ -22,6 +23,7 @@ const NAV: Item[] = [
   {to: '/', label: 'Dashboard', icon: IconHome, active: p => p === '/'},
   {to: '/riwayat', label: 'Riwayat', icon: IconList, active: p => p.startsWith('/riwayat') || p.startsWith('/transaksi')},
   {to: '/profil', label: 'Profil', icon: IconUser, active: p => p.startsWith('/profil')},
+  {to: '/utang', label: 'Utang', icon: IconDebt, active: p => p.startsWith('/utang')},
 ]
 
 const on = 'bg-brand/10 text-brand'
@@ -64,6 +66,9 @@ export default function AppLayout({onSignOut}: Props) {
         <Link to="/riwayat" aria-current={NAV[1].active(pathname) ? 'page' : undefined}
           className={`flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 font-semibold ${NAV[1].active(pathname) ? on : off}`}>
           <IconList className="h-5 w-5 shrink-0"/><span className="min-w-0 truncate">Riwayat</span></Link>
+        <Link to="/utang" aria-current={NAV[3].active(pathname) ? 'page' : undefined}
+          className={`flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 font-semibold ${NAV[3].active(pathname) ? on : off}`}>
+          <IconDebt className="h-5 w-5 shrink-0"/><span className="min-w-0 truncate">Utang</span></Link>
         <Link to="/profil" aria-current={NAV[2].active(pathname) ? 'page' : undefined}
           className={`flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 font-semibold ${NAV[2].active(pathname) ? on : off}`}>
           <IconUser className="h-5 w-5 shrink-0"/><span className="min-w-0 truncate">Profil</span></Link>
@@ -80,13 +85,14 @@ export default function AppLayout({onSignOut}: Props) {
 
     {/* Mobile (< md): bottom navigation, tombol utama Scan Struk di tengah; Keluar ada di halaman Profil */}
     {!hideBottomNav && <nav aria-label="Menu utama" className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/70 bg-white/65 shadow-[0_-8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
-      <div className="grid h-16 grid-cols-5 items-center">
+      <div className="grid h-16 grid-cols-6 items-center">
         <MobileLink to="/" label="Dashboard" active={pathname === '/'}><IconHome className="h-6 w-6"/></MobileLink>
         <MobileLink to="/riwayat" label="Riwayat" active={NAV[1].active(pathname)}><IconList className="h-6 w-6"/></MobileLink>
         <Link to="/scan" onClick={clearAll} aria-label="Scan Struk" aria-current={scanActive ? 'page' : undefined}
           className="mx-auto -mt-6 flex h-14 w-14 flex-col items-center justify-center rounded-full bg-brand/90 backdrop-blur-md text-white shadow-lg ring-4 ring-white hover:bg-brand-dark">
           <IconScan className="h-6 w-6"/></Link>
         <MobileLink to="/baru" label="Manual" active={pathname === '/baru'} onClick={clearAll}><IconEdit className="h-6 w-6"/></MobileLink>
+        <MobileLink to="/utang" label="Utang" active={NAV[3].active(pathname)}><IconDebt className="h-6 w-6"/></MobileLink>
         <MobileLink to="/profil" label="Profil" active={NAV[2].active(pathname)}><IconUser className="h-6 w-6"/></MobileLink>
       </div>
     </nav>}
