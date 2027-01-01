@@ -7,8 +7,7 @@ import {TX_COLS,loadSettlements} from '../lib/settle'
 import type {Settle,Tx} from '../lib/settle'
 import TxLink from '../components/TxLink'
 
-const RECENT = 5
-const RECENT_TX = 3
+const RECENT = 3
 type Debt = {debtor:string; creditor:string; amount:number}
 type Pair = {key:string; label:string; total:number}
 const glass = 'min-w-0 rounded-xl border border-white/70 bg-white/65 shadow-[0_8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl'
@@ -90,7 +89,7 @@ export default function Dashboard() {
         {loading ? <p className="text-sm text-slate-600">Memuat…</p> : rows.length === 0
           ? <p className="text-sm text-slate-600">{err ? 'Transaksi gagal dimuat.' : 'Belum ada transaksi. Buat yang pertama dan masukkan menu dari struk.'}</p>
           : <ul className="space-y-2">
-            {rows.slice(0, RECENT_TX).map(t => <li key={t.id} className="flex overflow-hidden rounded-xl border border-white/60 bg-white/50 hover:bg-white/80"><TxLink t={t} s={settle?.get(t.id)}/></li>)}</ul>}
+            {rows.slice(0, RECENT).map(t => <li key={t.id} className="flex overflow-hidden rounded-xl border border-white/60 bg-white/50 hover:bg-white/80"><TxLink t={t} s={settle?.get(t.id)}/></li>)}</ul>}
       </section>
 
       <section className={panel + ' flex flex-col gap-2 sm:gap-3'}>
