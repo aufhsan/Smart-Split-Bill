@@ -1,10 +1,11 @@
 import {useEffect,useMemo,useState} from 'react'
 import {Link} from 'react-router-dom'
 import {supabase} from '../lib/supabase'
+import {settleDebt} from '../lib/debtSync'
 import {rp,wib} from '../lib/format'
 
 type Draft = {debtor:string; creditor:string; amount:number; item:string; raw_transcript:string}
-type Debt = Draft & {id:string; is_settled:boolean; created_at:string}
+type Debt = Draft & {id:string; is_settled:boolean; created_at:string; transaction_id:string|null; participant_id:string|null}
 
 const card = 'rounded-2xl border border-white/70 bg-white/65 p-4 shadow-[0_8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl'
 const primary = 'min-h-11 rounded-xl bg-brand/90 px-4 py-2 font-bold text-white hover:bg-brand-dark disabled:opacity-60'
@@ -37,9 +38,10 @@ export default function Utang() {
 
   async function settle(d:Debt) {
     setBusy(d.id); setErr('')
-    const {error} = await supabase.from('debts').update({is_settled:true}).eq('id',d.id).select().single()
-    if (error) setErr(error.message)
-    else setDebts(l => (l ?? []).map(x => x.id === d.id ? {...x, is_settled:true} : x))
+    try {
+      const row = await settleDebt(d) as Debt
+      setDebts(l => (l ?? []).map(x => x.id === d.id ? row : x))
+    } catch (e:any) { setErr(e.message ?? 'Gagal menandai lunas.') }
     setBusy('')
   }
 

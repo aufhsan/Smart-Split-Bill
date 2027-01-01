@@ -2,6 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from 'react'
 import {Link,useNavigate,useParams} from 'react-router-dom'
 import {supabase} from '../lib/supabase'
 import {settleTx} from '../lib/calc'
+import {syncDebts} from '../lib/debtSync'
 type Computed = ReturnType<typeof settleTx>
 type PersonRow = Computed['rows'][number]
 import {rp,wib,txDate} from '../lib/format'
@@ -38,7 +39,7 @@ export default function Detail() {
     if (!pid || amount<=0) return setErr('Pilih peserta dan isi nominal lebih dari 0.')
     setBusy(true); setErr('')
     const {error} = await supabase.from('payments').insert({transaction_id:id,participant_id:pid,amount,note:note||null})
-    if (error) setErr(error.message); else { setAmt(''); setNote(''); await load() }
+    if (error) setErr(error.message); else { setAmt(''); setNote(''); await afterPay() }
     setBusy(false)
   }
   async function removeTx() {
@@ -47,7 +48,14 @@ export default function Detail() {
     try { await deleteTransaction(id!); nav('/', {replace:true}) }
     catch (x:any) { setDelErr(x.message ?? 'Gagal menghapus transaksi.'); setDeleting(false) }
   }
-  async function delPay(x:string) { await supabase.from('payments').delete().eq('id',x); load() }
+  async function delPay(x:string) {
+    const {error} = await supabase.from('payments').delete().eq('id',x)
+    if (error) setErr(error.message); else await afterPay()
+  }
+  async function afterPay() {
+    try { await syncDebts(id!) } catch { setErr('Pembayaran tersimpan, tetapi status di Utang gagal diperbarui.') }
+    await load()
+  }
   const cur = rows.find(r=>r.pid===pid)
   const who = (itemId:string):string[] => d.as.filter((a:any)=>a.item_id===itemId).map((a:any)=>`${name(a.participant_id)}${a.qty>1?` ×${a.qty}`:''}`)
   return <main className="min-w-0 space-y-5 p-4 sm:p-6 lg:p-8">

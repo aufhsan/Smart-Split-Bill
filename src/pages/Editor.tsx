@@ -24,6 +24,7 @@ export default function Editor() {
   const [rdate,setRdate] = useState(dr?.date ?? ''), [rtime,setRtime] = useState(dr?.time ?? '')
   const dt = receiptDT(rdate, rtime)
   const [items,setItems] = useState<Item[]>(dr?.items ?? []), [qty,setQty] = useState<Record<string,number>>({})
+  const [payerId,setPayerId] = useState('')   // '' = belum ada yang menalangi
   const [costs,setCosts] = useState<Cost[]>(dr?.costs ?? []), [busy,setBusy] = useState(false), [err,setErr] = useState('')
   const pids = people.map(p=>p.id)
   const asgs = Object.entries(qty).filter(([,q])=>q>0).map(([k,q]) => {const [itemId,pid]=k.split('|'); return {itemId,pid,qty:q}})
@@ -52,8 +53,9 @@ export default function Editor() {
     if (!people.length || !items.length) return setErr('Tambahkan minimal satu peserta dan satu menu.')
     if (res.unassigned.length) return setErr('Masih ada menu yang belum dibagikan ke peserta.')
     setBusy(true)
+    const tx = uid()
     try {
-      const {data:{user}} = await supabase.auth.getUser(); const tx = uid()
+      const {data:{user}} = await supabase.auth.getUser()
       const run = async (q:PromiseLike<{error:any}>) => { const {error}=await q; if(error) throw error }
       await run(supabase.from('transactions').insert({id:tx,user_id:user!.id,merchant:merchant||null, ...(rdate ? {transacted_at:`${rdate}T${rtime||'00:00'}:00+07:00`, time_known:!!rtime} : {}),
         receipt_total:receiptTotal?num(receiptTotal):null,subtotal:res.itemsTotal,total:res.grand}))
@@ -63,8 +65,27 @@ export default function Editor() {
       if (costs.length) await run(supabase.from('additional_costs').insert(costs.map(c=>({id:c.id,transaction_id:tx,kind:c.kind,name:c.name,
         percent:c.percent,printed_amount:c.amount,computed_amount:res.costRows.find(r=>r.id===c.id)!.amount,method:c.method}))))
       if (dr?.receiptPath) await run(supabase.from('receipts').insert({transaction_id:tx,storage_path:dr.receiptPath}))
-      clearAll(); nav('/')
-    } catch (e:any) { setErr(e.message ?? 'Gagal menyimpan.'); setBusy(false) }
+
+      // Pembayar: bagiannya dicatat lunas; peserta lain berutang ke pembayar. Nama dibandingkan tanpa spasi tepi & huruf besar/kecil.
+      const payer = people.find(p=>p.id===payerId)
+      if (payer) {
+        const key = (n:string) => n.trim().toLowerCase()
+        const own:{transaction_id:string; participant_id:string; amount:number; note:string}[] = []
+        const owed:{transaction_id:string; participant_id:string; debtor:string; creditor:string; amount:number; item:string; is_settled:boolean}[] = []
+        for (const r of res.persons) {
+          if (r.total <= 0) continue
+          const name = nm(r.pid).trim()
+          if (key(name) === key(payer.name)) own.push({transaction_id:tx, participant_id:r.pid, amount:r.total, note:'Membayar tagihan'})
+          else owed.push({transaction_id:tx, participant_id:r.pid, debtor:name, creditor:payer.name.trim(), amount:r.total, item:merchant.trim() || 'Split bill', is_settled:false})
+        }
+        if (own.length) await run(supabase.from('payments').insert(own))
+        // Paling akhir: kalau langkah sebelumnya gagal, tidak ada utang yang tertinggal.
+        if (owed.length) await run(supabase.from('debts').insert(owed))
+      }
+    } catch (e:any) {
+      await supabase.from('transactions').delete().eq('id',tx)   // batalkan simpan setengah jadi (cascade) agar aman diulang
+      setErr(e.message ?? 'Gagal menyimpan.'); setBusy(false)
+    }
   }
 
   return <main className="min-w-0 space-y-5 p-4 pb-32 sm:p-6 sm:pb-32 lg:p-8 lg:pb-8">
@@ -117,6 +138,13 @@ export default function Editor() {
               <p className="text-xs text-amber-700">Nominal struk {rp(c.amount!)} berbeda {rp(r.diff)} dari hasil persentase ({rp(r.byPercent!)}). Nominal struk dipakai.</p> })()}</div>)}
           <div className="flex flex-wrap gap-2">{(Object.keys(KIND) as Kind[]).map(k=>
             <button key={k} onClick={()=>addCost(k)} className="min-h-11 rounded-lg border border-brand px-3 py-2 text-sm font-bold text-brand hover:bg-brand/5">+ {KIND[k]}</button>)}</div></section>
+
+        <section className={card}><h2 className="font-bold">Siapa yang bayar?</h2>
+          <div role="radiogroup" aria-label="Siapa yang bayar" className="flex flex-wrap gap-2">
+            {[{id:'',name:'Belum ada'}, ...people].map(p => { const on = p.id === (people.some(x=>x.id===payerId) ? payerId : '')
+              return <button key={p.id} type="button" role="radio" aria-checked={on} onClick={()=>setPayerId(p.id)}
+                className={`min-h-11 max-w-[11rem] truncate rounded-full border px-4 text-sm font-semibold ${on ? 'border-brand bg-brand/90 backdrop-blur-md text-white' : 'border-white/70 bg-white/60 text-ink hover:bg-white/80'}`}>{p.name}</button> })}</div>
+          <p className="text-xs text-slate-500">Jika dipilih, bagiannya dianggap lunas dan peserta lain otomatis tercatat di Utang.</p></section>
       </div>
 
       {/* Kolom kanan (desktop): ringkasan per peserta + tombol simpan, menempel saat scroll */}
