@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from 'react'
 import {Link,useNavigate,useParams} from 'react-router-dom'
 import {supabase} from '../lib/supabase'
 import {settleTx} from '../lib/calc'
-import {syncDebts} from '../lib/debtSync'
+import {syncDebts,setPayer,nameKey,PAYER_NOTE} from '../lib/debtSync'
 type Computed = ReturnType<typeof settleTx>
 type PersonRow = Computed['rows'][number]
 import {rp,wib,txDate} from '../lib/format'
@@ -19,12 +19,13 @@ export default function Detail() {
   const [pid,setPid] = useState(''), [amt,setAmt] = useState(''), [note,setNote] = useState(''), [busy,setBusy] = useState(false)
   const load = useCallback(async () => {
     const q = (t:string) => supabase.from(t).select('*').eq('transaction_id', id!)
-    const [tx,pa,it,as,co,py] = await Promise.all([supabase.from('transactions').select('*').eq('id',id!).single(),
-      q('participants').order('position'), q('items'), q('item_assignments'), q('additional_costs'), q('payments').order('paid_at',{ascending:false})])
+    const [tx,pa,it,as,co,py,db] = await Promise.all([supabase.from('transactions').select('*').eq('id',id!).single(),
+      q('participants').order('position'), q('items'), q('item_assignments'), q('additional_costs'), q('payments').order('paid_at',{ascending:false}), q('debts')])
     if (tx.error) return setGone(true)
-    setD({tx:tx.data, pa:pa.data??[], it:it.data??[], as:as.data??[], co:co.data??[], py:py.data??[]})
+    setD({tx:tx.data, pa:pa.data??[], it:it.data??[], as:as.data??[], co:co.data??[], py:py.data??[], db:db.data??[]})
   }, [id])
   useEffect(() => { load() }, [load])
+  const [choice,setChoice] = useState<string|null>(null), [payerErr,setPayerErr] = useState('')
   const [img,setImg] = useState('')
   useEffect(() => { supabase.from('receipts').select('storage_path').eq('transaction_id',id!).limit(1).then(async ({data}) => {
     const p = data?.[0]?.storage_path; if (p) { const s = await supabase.storage.from('receipts').createSignedUrl(p,3600); setImg(s.data?.signedUrl ?? '') } }) }, [id])
@@ -34,6 +35,19 @@ export default function Detail() {
   if (!d || !res) return <p className="p-4 sm:p-6 lg:p-8">Memuat…</p>
   const name = (x:string) => d.pa.find((p:any)=>p.id===x)?.name ?? ''
   const rows:PersonRow[] = res.rows
+  // Pembayar saat ini: dari pembayaran otomatisnya; bila tidak ada, dari nama kreditur utang transaksi ini.
+  const payerId:string = d.py.find((p:any) => p.note === PAYER_NOTE)?.participant_id
+    ?? d.pa.find((p:any) => d.db[0] && nameKey(p.name) === nameKey(d.db[0].creditor))?.id ?? ''
+  async function savePayer() {
+    if (choice === null) return
+    const msg = choice ? `Jadikan ${name(choice)} pembayar? Catatan utang transaksi ini akan disusun ulang.`
+      : 'Ubah ke "Belum ada"? Catatan utang transaksi ini akan dihapus.'
+    if (!window.confirm(msg)) return
+    setBusy(true); setPayerErr('')
+    try { await setPayer(id!, choice, d.tx.merchant); setChoice(null) }
+    catch (x:any) { setPayerErr(x.message ?? 'Gagal mengubah pembayar. Coba simpan lagi.') }
+    await load(); setBusy(false)
+  }
   async function addPay() {
     const amount = Math.round(Number(amt)||0)
     if (!pid || amount<=0) return setErr('Pilih peserta dan isi nominal lebih dari 0.')
@@ -62,6 +76,15 @@ export default function Detail() {
     <div className="space-y-1"><Link to="/riwayat" className={back}>← Semua transaksi</Link>
       <header className="min-w-0"><h1 className="break-words text-2xl font-extrabold tracking-tight">{d.tx.merchant || 'Tanpa nama tempat'}</h1>
         <p className="text-sm text-slate-500">{txDate(d.tx.transacted_at, d.tx.time_known !== false)}{d.tx.time_known === false && ' · waktu tidak tercantum di struk'}</p></header></div>
+    <div className="flex flex-wrap items-center gap-2">
+      <label htmlFor="payer" className="text-sm font-semibold">Dibayar oleh:</label>
+      <select id="payer" value={choice ?? payerId} onChange={e => setChoice(e.target.value)} disabled={busy}
+        className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/80 bg-white/70 px-3 text-base ring-1 ring-slate-300/50 sm:max-w-xs">
+        <option value="">Belum ada</option>
+        {d.pa.map((p:any) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <button type="button" onClick={savePayer} disabled={busy || choice === null || choice === payerId}
+        className="min-h-11 rounded-lg bg-brand/90 px-4 text-sm font-bold text-white hover:bg-brand-dark disabled:opacity-60">Simpan</button>
+      {payerErr && <p role="alert" className="w-full text-sm text-red-700">{payerErr}</p>}</div>
     <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {[['Total tagihan',res.grand],['Sudah dibayar',rows.reduce((s,r)=>s+r.paid,0)],['Sisa',res.remaining],['Kelebihan bayar',rows.reduce((s,r)=>s+r.lebih,0)]]
         .map(([l,v]) => <div key={l as string} className="min-w-0 rounded-xl p-3 border border-white/70 bg-white/65 shadow-[0_8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl"><p className="truncate text-xs text-slate-500">{l}</p><p className="break-words font-extrabold tabular-nums">{rp(v as number)}</p></div>)}</section>

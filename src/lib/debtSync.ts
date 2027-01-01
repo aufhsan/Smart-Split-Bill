@@ -43,3 +43,40 @@ export async function settleDebt(d:{id:string; transaction_id:string|null; parti
   if (error) throw error
   return data
 }
+
+// Penanda pembayaran otomatis milik pembayar; harus sama dengan yang ditulis Editor.tsx.
+export const PAYER_NOTE = 'Membayar tagihan'
+export const nameKey = (n:string) => n.trim().toLowerCase()
+
+/** Ganti pembayar transaksi tersimpan (payerId '' = belum ada). Aman diulang bila gagal di tengah. */
+export async function setPayer(txId:string, payerId:string, merchant:string|null) {
+  const [pa, old] = await Promise.all([
+    supabase.from('participants').select('id,name').eq('transaction_id', txId),
+    supabase.from('debts').select('id,participant_id').eq('transaction_id', txId)])
+  if (pa.error) throw pa.error
+  if (old.error) throw old.error
+  const del = await supabase.from('payments').delete().eq('transaction_id', txId).eq('note', PAYER_NOTE)
+  if (del.error) throw del.error
+
+  const people = pa.data as {id:string; name:string}[]
+  const payer = people.find(p => p.id === payerId)
+  if (payer) {
+    const rows = await personRows(txId)   // dihitung setelah talangan lama dihapus
+    const name = (pid:string) => people.find(p => p.id === pid)!.name.trim()
+    const isPayer = (pid:string) => nameKey(name(pid)) === nameKey(payer.name)
+    const own = rows.filter(r => isPayer(r.pid) && r.sisa > 0)
+      .map(r => ({transaction_id:txId, participant_id:r.pid, amount:r.sisa, note:PAYER_NOTE}))
+    if (own.length) { const {error} = await supabase.from('payments').insert(own); if (error) throw error }
+    // Yang masih punya sisa jadi utang. Yang sudah lunas dan dulu tercatat tetap disimpan sebagai riwayat.
+    const had = new Set(old.data.map(d => d.participant_id))
+    const next = rows.filter(r => !isPayer(r.pid) && r.total > 0 && (r.sisa > 0 || had.has(r.pid)))
+      .map(r => ({transaction_id:txId, participant_id:r.pid, debtor:name(r.pid), creditor:payer.name.trim(),
+        amount:r.sisa > 0 ? r.sisa : r.total, is_settled:r.sisa <= 0, item:merchant?.trim() || 'Split bill'}))
+    if (next.length) { const {error} = await supabase.from('debts').insert(next); if (error) throw error }
+  }
+  // Catatan lama dihapus paling akhir agar tidak ada utang yang hilang jika penyimpanan gagal.
+  if (old.data.length) {
+    const {error} = await supabase.from('debts').delete().in('id', old.data.map(d => d.id))
+    if (error) throw error
+  }
+}
